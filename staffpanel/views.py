@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.db.models import Q
 from aurora.models import (
     NhanVien, FAQ, Blog, DichVu, LichHen,
-    KhachHang, DiemTichLuy, LichSuTichDiem, DanhMucDichVu
+    KhachHang, DiemTichLuy, LichSuTichDiem, DanhMucDichVu, KhungGio
 )
 from .models import NhatKyHoatDong
 from .forms import (
@@ -378,7 +378,7 @@ def staff_appointment_edit(request, ma_lich_hen):
         'form': form,
         'lh': lh,
         'title': f'Cập nhật lịch hẹn #{lh.MaLichHen}',
-        'danh_muc_list': DanhMucDichVu.objects.all(),   # ← THÊM DÒNG NÀY
+        # 'danh_muc_list': DanhMucDichVu.objects.all(),   # ← THÊM DÒNG NÀY
     })
 
 
@@ -469,20 +469,43 @@ def ajax_get_services(request):
 
 
 @require_GET
-def ajax_available_times(request):
-    date_str = request.GET.get('date')
-    if not date_str:
+def available_time_slots(request):
+    available_slots = []
+    selected_date = request.GET.get('date')
+    selected_ma_danh_muc = request.GET.get('ma_danh_muc')
+
+    if not selected_date:
+        return JsonResponse({'error': 'Chưa chọn ngày'}, status=400)
+
+    if not selected_ma_danh_muc:
+        return JsonResponse({'error': 'Chưa chọn dịch vụ'}, status=400)
+
+    MAX_SLOT = NhanVien.objects.filter(DanhMucDichVu=selected_ma_danh_muc).count()
+    
+    if MAX_SLOT == 0:
         return JsonResponse({'available_times': []})
 
-    ALL_TIMES = [
-        "09:00 - 10:30", "10:30 - 12:00", "13:30 - 15:00",
-        "15:00 - 16:30", "16:30 - 18:00", "18:00 - 19:30", "19:30 - 21:00"
-    ]
+    # Duyệt tất cả khung giờ
+    for kg in KhungGio.objects.all():
+        # Đếm số lịch hẹn trong ngày + danh mục + khung giờ này
+        booking_count = LichHen.objects.filter(
+            NgayHen=selected_date,
+            KhungGio=kg,
+            DanhMucDichVu_id=selected_ma_danh_muc
+        ).count()
 
-    booked_times = LichHen.objects.filter(NgayHen=date_str).values_list('KhungGio', flat=True)
-    available = [t for t in ALL_TIMES if t not in booked_times]
+        # Nếu chưa đạt max → còn trống
+        if booking_count < MAX_SLOT:
+            available_slots.append({
+                'id': kg.MaKhungGio,
+                'display': f"{kg.GioBatDau.strftime('%H:%M')} - {kg.GioKetThuc.strftime('%H:%M')}",
+                "max_slot": MAX_SLOT,
+                'remain': MAX_SLOT - booking_count,
+            })
 
-    return JsonResponse({'available_times': available})
+    return JsonResponse({'available_times': available_slots})
+
+
 # ========== KHÁCH HÀNG + ĐIỂM TÍCH LŨY (RECEPTION + MANAGER) ==========
 
 @reception_required
@@ -551,7 +574,7 @@ def staff_customer_edit(request, pk=None):
 
 @manager_required
 def staff_employee_list(request):
-    employees = NhanVien.objects.select_related('user').all().order_by('MaNhanVien')
+    employees = NhanVien.objects.select_related('user', 'DanhMucDichVu').all().order_by('MaNhanVien')
 
     # Tìm kiếm
     q = request.GET.get('q', '').strip()
@@ -587,6 +610,8 @@ def staff_employee_list(request):
 def staff_employee_edit(request, pk):
     nhanvien = get_object_or_404(NhanVien, MaNhanVien=pk)
     user = nhanvien.user
+    # Lấy danh sách danh mục
+    danh_muc_list = DanhMucDichVu.objects.all()
 
     if request.method == 'POST':
         # Cập nhật User
@@ -597,6 +622,12 @@ def staff_employee_edit(request, pk):
 
         # Cập nhật NhanVien
         nhanvien.VaiTro = request.POST.get('vai_tro')
+
+        # Cập nhật Danh Mục Dịch Vụ
+        ma_danh_muc = request.POST.get('danh_muc')
+        if ma_danh_muc:
+            nhanvien.DanhMucDichVu = DanhMucDichVu.objects.get(MaDanhMuc=ma_danh_muc)
+
         nhanvien.save()
 
         # Đổi mật khẩu nếu có nhập
@@ -611,6 +642,7 @@ def staff_employee_edit(request, pk):
 
     return render(request, 'staffpanel/employee_form.html', {
         'nhanvien': nhanvien,
+        'danh_muc_list': danh_muc_list
     })
 
 

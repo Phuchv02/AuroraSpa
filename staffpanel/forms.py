@@ -129,17 +129,29 @@ class LichHenForm(forms.ModelForm):
             'MaGiamGia',
             'TrangThai'
         ]
+        labels = {
+            'HoTen': 'Họ Tên',
+            'Email': 'Email',
+            'DienThoai': 'Điện Thoại',
+            'DanhMucDichVu': 'Danh Mục Dịch Vụ',
+            'DichVu': 'Dịch Vụ',
+            'NgayHen': 'Ngày Hẹn',
+            'KhungGio': 'Khung Giờ',
+            'MaGiamGia': 'Mã Giảm Giá',
+            'TrangThai': 'Trạng Thái',
+        }
         widgets = {
             'HoTen': forms.TextInput(attrs={'class': 'form-control'}),
             'Email': forms.EmailInput(attrs={'class': 'form-control'}),
             'DienThoai': forms.TextInput(attrs={'class': 'form-control'}),
             'DanhMucDichVu': forms.Select(attrs={'class': 'form-control'}),
             'DichVu': forms.Select(attrs={'class': 'form-control'}),
-            'NgayHen': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
-            'KhungGio': forms.TextInput(attrs={'class': 'form-control'}),
+            'NgayHen': forms.DateInput(attrs={'type': 'date', 'class': 'form-control', 'readonly': 'readonly'}),
+            'KhungGio': forms.Select(attrs={'class': 'form-control', 'readonly': 'readonly'}),
             'MaGiamGia': forms.TextInput(attrs={'class': 'form-control'}),
             'TrangThai': forms.Select(attrs={'class': 'form-control'}),
         }
+
 
 
 # ========================================

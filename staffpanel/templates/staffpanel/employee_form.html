@@ -164,6 +164,23 @@
                     </select>
                 </div>
 
+                <!-- Danh Mục Dịch Vụ -->
+                <div class="col-md-6 form-row">
+                    <label class="form-label">Danh Mục Dịch Vụ <span class="text-danger">*</span></label>
+                    <select name="danh_muc" class="form-select" required>
+                        <option value="">-- Chọn danh mục --</option>
+                        {% for dm in danh_muc_list %}
+                            <option value="{{ dm.MaDanhMuc }}"
+                                {% if nhanvien.DanhMucDichVu and nhanvien.DanhMucDichVu.MaDanhMuc == dm.MaDanhMuc %}
+                                    selected
+                                {% endif %}
+                            >
+                                {{ dm.TenDanhMuc }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
                 <!-- Password -->
                 <div class="col-md-12 form-row">
                     <label class="form-label">Đổi mật khẩu mới</label>

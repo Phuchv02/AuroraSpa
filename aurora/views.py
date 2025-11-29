@@ -8,13 +8,13 @@ from .forms import RegisterForm
 from django.utils.timezone import localtime
 from aurora.models import Blog, DichVu, KhachHang, DiemTichLuy, LichSuTichDiem, FAQ, DanhMucDichVu
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from django.http import JsonResponse #JAVA
 from django.views import View #JAVA
-from .models import DichVu, KhachHang, LichHen  # JAVA
+from .models import DichVu, KhachHang, LichHen, KhungGio, NhanVien  # JAVA
 from .forms import DatLichForm #ĐẶT LỊCH
-
+from django.views.decorators.cache import never_cache
 
 ### LICH HEN
 ## 1. Lưu lịch hẹn
@@ -30,16 +30,43 @@ def save_appointment(request):
             MaDanhMuc = data.get('danhmuc')
             MaDichVu = data.get('dichvu')
             NgayHen = data.get('ngay')  # định dạng "YYYY-MM-DD"
-            KhungGio = data.get('gio')
+            MaKhungGio = data.get('gio')
             MaGiamGia = data.get('magiamgia', '')
 
             # Kiểm tra bắt buộc
-            if not all([HoTen, Email, DienThoai, MaDichVu, NgayHen, KhungGio]):
+            if not all([HoTen, Email, DienThoai, MaDichVu, NgayHen, MaKhungGio]):
                 return JsonResponse({'success': False, 'error': 'Thiếu dữ liệu bắt buộc'})
 
-            # Lấy dịch vụ và danh mục
+            # Lấy dịch vụ, danh mục, khung giờ
             dich_vu = DichVu.objects.get(MaDichVu=MaDichVu)
             danh_muc = DanhMucDichVu.objects.get(MaDanhMuc=MaDanhMuc) if MaDanhMuc else None
+            khung_gio = KhungGio.objects.get(MaKhungGio=MaKhungGio)
+
+            # Assign nhân viên
+            nhan_viens = NhanVien.objects.filter(DanhMucDichVu=danh_muc)
+
+            if not nhan_viens.exists():
+                return JsonResponse({'success': False, 'error': 'Hiện tại không có nhân viên cho dịch vụ này'})
+
+            # Lấy các nhân viên đã có lịch trong khung giờ
+            booked_nvs = LichHen.objects.filter(
+                NgayHen=datetime.strptime(NgayHen, "%Y-%m-%d").date(),
+                KhungGio=khung_gio,
+                DanhMucDichVu=danh_muc
+            ).values_list('NhanVien', flat=True)
+
+            # Lọc ra những nhân viên còn trống
+            available_nvs = nhan_viens.exclude(MaNhanVien__in=booked_nvs).order_by('ScheduledScore')
+
+            if not available_nvs.exists():
+                return JsonResponse({'success': False, 'error': 'Khung giờ này kín lịch, vui lòng chọn khung giờ khác'})
+
+            # Chọn nhân viên có ScheduledScore nhỏ nhất
+            assigned_nv = available_nvs.first()
+
+            # Tăng ScheduledScore của NV được chọn (để chia đều)
+            assigned_nv.ScheduledScore += 1
+            assigned_nv.save()        
 
             # Lưu lịch hẹn
             lich_hen = LichHen.objects.create(
@@ -49,9 +76,10 @@ def save_appointment(request):
                 DienThoai=DienThoai,
                 DanhMucDichVu=danh_muc,
                 DichVu=dich_vu,
+                KhungGio=khung_gio,
                 NgayHen=datetime.strptime(NgayHen, "%Y-%m-%d").date(),
-                KhungGio=KhungGio,
-                MaGiamGia=MaGiamGia
+                MaGiamGia=MaGiamGia,
+                NhanVien=assigned_nv
             )
 
             return JsonResponse({'success': True, 'message': 'Đặt lịch thành công!', 'MaLichHen': lich_hen.MaLichHen})
@@ -67,22 +95,43 @@ def save_appointment(request):
 
 
 ## 2. Lấy khung giờ còn trống
-ALL_TIME_SLOTS = ["08:00 - 10:00", "10:00 - 12:00", "13:00 - 15:00", "15:00 - 17:00", "17:00 - 19:00", "19:00 - 21:00"]
-
+# ALL_TIME_SLOTS = ["08:00 - 10:00", "10:00 - 12:00", "13:00 - 15:00", "15:00 - 17:00", "17:00 - 19:00", "19:00 - 21:00"]
 
 def available_time_slots(request):
+    available_slots = []
     selected_date = request.GET.get('date')
+    selected_ma_danh_muc = request.GET.get('ma_danh_muc')
 
     if not selected_date:
         return JsonResponse({'error': 'Chưa chọn ngày'}, status=400)
 
-    # Lấy danh sách giờ đã đặt cho ngày đó
-    booked_times = LichHen.objects.filter(NgayHen=selected_date).values_list('KhungGio', flat=True)
+    if not selected_ma_danh_muc:
+        return JsonResponse({'error': 'Chưa chọn dịch vụ'}, status=400)
 
-    # Lọc ra các khung giờ còn trống
-    available_times = [t for t in ALL_TIME_SLOTS if t not in booked_times]
+    MAX_SLOT = NhanVien.objects.filter(DanhMucDichVu=selected_ma_danh_muc).count()
+    
+    if MAX_SLOT == 0:
+        return JsonResponse({'available_times': []})
 
-    return JsonResponse({'available_times': available_times})
+    # Duyệt tất cả khung giờ
+    for kg in KhungGio.objects.all():
+        # Đếm số lịch hẹn trong ngày + danh mục + khung giờ này
+        booking_count = LichHen.objects.filter(
+            NgayHen=selected_date,
+            KhungGio=kg,
+            DanhMucDichVu_id=selected_ma_danh_muc
+        ).count()
+
+        # Nếu chưa đạt max → còn trống
+        if booking_count < MAX_SLOT:
+            available_slots.append({
+                'id': kg.MaKhungGio,
+                'display': f"{kg.GioBatDau.strftime('%H:%M')} - {kg.GioKetThuc.strftime('%H:%M')}",
+                "max_slot": MAX_SLOT,
+                'remain': MAX_SLOT - booking_count,
+            })
+
+    return JsonResponse({'available_times': available_slots})
 
 
 ## 3. Lấy dịch vụ theo danh mục (AJAX)
@@ -119,15 +168,26 @@ def api_cancel_appointment(request, ma_lichhen):
             # Tìm lịch hẹn
             lichHen = LichHen.objects.get(MaLichHen=MaLichHen)
 
-            # ✅ Không cho hủy khi đã hoàn thành
+            # ✅ Không được hủy khi đã hoàn thành
             if lichHen.TrangThai == 'Finished':
                 return JsonResponse({
                     'success': False,
                     'message': 'Lịch hẹn đã hoàn thành, không thể hủy!'
                 })
+            
+            # ✅ Không được hủy khi còn lại trong 24h
+            lich_datetime = datetime.combine(lichHen.NgayHen, lichHen.KhungGio.GioBatDau)
+            now = datetime.now()
 
-            # Kiểm tra hủy trước 24h
-            # TODO
+            if lich_datetime - now < timedelta(hours=24):
+                return JsonResponse({
+                    'success': False,
+                    'message': 'Không thể hủy lịch hẹn còn lại dưới 24 giờ!'
+                })
+
+            if lichHen.NhanVien:
+                lichHen.NhanVien.ScheduledScore = max(lichHen.NhanVien.ScheduledScore - 1, 0)
+                lichHen.NhanVien.save()
 
             # ✅ Cập nhật trạng thái & lý do
             lichHen.TrangThai = 'Đã hủy'
@@ -176,7 +236,7 @@ def api_chi_tiet_lich_hen(request, ma_lichhen):
         'ten_dichvu': lich.DichVu.TenDichVu,
         'mota_dichvu': lich.DichVu.MoTa,
         'ngayhen': lich.NgayHen.strftime("%d/%m/%Y"),
-        'khunggio': lich.KhungGio,
+        'khunggio': f"{lich.KhungGio.GioBatDau.strftime('%H:%M')} - {lich.KhungGio.GioKetThuc.strftime('%H:%M')}",
         'trangthai': lich.TrangThai,
         'lydo': lich.LyDo,
         'thoigian_dat': lich.NgayHen.strftime("%Hh %d/%m/%Y"),

@@ -38,7 +38,7 @@ urlpatterns = [
     path('appointments/<str:ma_lich_hen>/delete/', views.staff_appointment_delete, name='staff_appointment_delete'),
     # ====================== AJAX CHO THÊM/SỬA LỊCH HẸN ======================
     path('ajax/get-services/', views.ajax_get_services, name='ajax_get_services'),
-    path('ajax/available-times/', views.ajax_available_times, name='available_times'),
+    path('ajax/available-times/', views.available_time_slots, name='available_times'),
     # Khách hàng
     path('customer/', views.staff_customer_list, name='staff_customer_list'),
     path('customer/add/', views.staff_customer_edit, name='staff_customer_add'),

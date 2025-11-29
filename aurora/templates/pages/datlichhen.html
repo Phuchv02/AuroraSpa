@@ -193,12 +193,18 @@ document.addEventListener("DOMContentLoaded", function () {
 // Load khung giờ trống
 $(document).ready(function() {
     $('#ngay-dat-lich').on('change', function() {
+        // Ngày đặt lịch
         var selectedDate = $(this).val();
         if (!selectedDate) return;
 
+        // Danh mục dịch vụ
+        const danhmucSelected = document.getElementById('dat-lich-danhmuc').value;
+        if (!danhmucSelected) 
+            alert("⚠️ Vui lòng chọn danh mục dịch vụ");
+
         $.ajax({
             url: '{% url "available_times" %}',
-            data: { 'date': selectedDate },
+            data: { 'date': selectedDate, 'ma_danh_muc': danhmucSelected },
             dataType: 'json',
             success: function(response) {
                 var $select = $('#khung-gio-dat-lich');
@@ -208,8 +214,8 @@ $(document).ready(function() {
                     $select.append('<option value="">Không còn khung giờ trống</option>');
                 } else {
                     $select.append('<option value="">-- Chọn khung giờ --</option>');
-                    response.available_times.forEach(function(time) {
-                        $select.append('<option value="' + time + '">' + time + '</option>');
+                    response.available_times.forEach(function(slot) {
+                        $select.append('<option value="' + slot.id + '">' + slot.display + '</option>');
                     });
                 }
             }

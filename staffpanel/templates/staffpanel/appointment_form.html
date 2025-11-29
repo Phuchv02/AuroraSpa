@@ -105,38 +105,43 @@ $(function(){
     // Load dịch vụ khi chọn danh mục
     $danhmuc.change(function(){
         var ma = $(this).val();
+        var current = "{{ form.instance.DichVu_id|default:''|escapejs }}";  // ⭐ Giá trị dịch vụ cũ trong DB
+
         $dichvu.html('<option value="">-- Chọn dịch vụ --</option>');
+
         if(ma){
             $.get("{% url 'ajax_get_services' %}", {ma_danh_muc: ma}, function(data){
                 $.each(data, function(i, item){
-                    $dichvu.append('<option value="'+item.MaDichVu+'">'+item.TenDichVu+'</option>');
+                    var sel = (item.MaDichVu == current) ? 'selected' : '';
+                    $dichvu.append('<option value="'+item.MaDichVu+'" '+sel+'>'+item.TenDichVu+'</option>');
                 });
             });
         }
     });
 
+    // KHÔNG DÙNG ĐOẠN MÃ NÀY
     // Load khung giờ khi chọn ngày
-    $ngay.change(function(){
-        var date = $(this).val();
-        $khunggio.html('<option value="">-- Chọn khung giờ --</option>');
-        if(date){
-            var current = "{{ form.instance.KhungGio|default:''|escapejs }}";
-            $.get("{% url 'available_times' %}", {date: date}, function(data){
-                $.each(data.available_times, function(i, time){
-                    var sel = (time === current) ? 'selected' : '';
-                    $khunggio.append('<option value="'+time+'" '+sel+'>'+time+'</option>');
-                });
-            });
-        }
-    });
+    // $ngay.change(function(){
+    //     var date = $(this).val();
+    //     $khunggio.html('<option value="">-- Chọn khung giờ --</option>');
+    //     if(date){
+    //         var current = "{{ form.instance.KhungGio|default:''|escapejs }}";
+    //         $.get("{% url 'available_times' %}", {date: date}, function(data){
+    //             $.each(data.available_times, function(i, slot){
+    //                 var sel = (slot.id === current) ? 'selected' : '';
+    //                 $khunggio.append('<option value="'+slot.id+'" '+sel+'>'+slot.display+'</option>');
+    //             });
+    //         });
+    //     }
+    // });
 
     // Khi sửa lịch → tự động load lại dịch vụ + khung giờ cũ
     if($danhmuc.val()){
         $danhmuc.trigger('change');
     }
-    if($ngay.val()){
-        $ngay.trigger('change');
-    }
+    // if($ngay.val()){
+    //     $ngay.trigger('change');
+    // }
 });
 </script>
 

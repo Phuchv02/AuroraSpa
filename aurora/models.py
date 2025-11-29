@@ -253,13 +253,23 @@ class LichHen(models.Model):
     DichVu = models.ForeignKey('DichVu', on_delete=models.PROTECT, related_name='lichhen_dichvu', null=True,
     blank=True)
 
+    # Nhân viên
+    NhanVien = models.ForeignKey(
+        'NhanVien',
+        on_delete=models.CASCADE,
+        db_column='MaNhanVien',
+        null=True, 
+        blank=True,
+        help_text='Nhân viên spa'
+    )
+
     # Thời gian
     NgayHen = models.DateField("Ngày đặt")
-    KhungGio = models.CharField("Khung giờ", max_length=13,null=True, blank=True)  # có thể thêm choices nếu muốn
+    KhungGio = models.ForeignKey('KhungGio', on_delete=models.PROTECT, related_name='lichhen_khunggio', null=True, blank=True)
 
     # Mã giảm giá & trạng thái
     MaGiamGia = models.CharField("Mã giảm giá", max_length=20, blank=True, null=True)
-    TrangThai = models.CharField("Trạng thái", max_length=25, choices=TRANG_THAI_CHOICES, default='Waiting')
+    TrangThai = models.CharField("Trạng thái", max_length=25, choices=TRANG_THAI_CHOICES, default='Đang chờ')
 
     # Hủy Lịch
     LyDo = models.CharField("Lý Do", max_length=255, blank=True, null=True)
@@ -287,6 +297,32 @@ class LichHen(models.Model):
             self.MaLichHen = f"LH{so:03d}"
         super().save(*args, **kwargs)
 
+
+# MODEL: KHUNG GIO
+class KhungGio(models.Model):
+    MaKhungGio = models.CharField(
+        max_length=5,
+        primary_key=True,
+        validators=[MinLengthValidator(5)],
+        help_text="Mã định danh duy nhất cho khung giờ (VD: KG001, KG002, ...)"
+    )
+
+    GioBatDau = models.TimeField(
+        null=False,
+        help_text="Giờ bắt đầu khung giờ (HH:MM:SS)"
+    )
+
+    GioKetThuc = models.TimeField(
+        null=False,
+        help_text="Giờ kết thúc khung giờ (HH:MM:SS)"
+    )
+
+    class Meta:
+        db_table = 'KhungGio'
+        ordering = ['GioBatDau']
+
+    def __str__(self):
+        return f"{self.GioBatDau.strftime('%H:%M')} - {self.GioKetThuc.strftime('%H:%M')}"
 
 # MODEL: DANH MỤC DỊCH VỤ
 class DanhMucDichVu(models.Model):
@@ -324,7 +360,7 @@ class DanhMucDichVu(models.Model):
             self.MaDanhMuc = f"DM{so:03d}"
         super().save(*args, **kwargs)
     def __str__(self):
-        return f"{self.MaDanhMuc} - {self.TenDanhMuc}"
+        return f"{self.TenDanhMuc}"
 
 
 # MODEL: DỊCH VỤ
@@ -417,6 +453,15 @@ class NhanVien(models.Model):
     MaNhanVien = models.CharField(max_length=5, primary_key=True, blank=True)
     NgayVaoLam = models.DateField(auto_now_add=True)
     is_online = models.BooleanField(default=False)
+
+    # Danh mục Dịch vụ
+    DanhMucDichVu = models.ForeignKey('DanhMucDichVu', on_delete=models.PROTECT, null=True, blank=True)
+
+    # Trọng số Lịch Hẹn (Sử dụng để phân chia lịch hẹn đồng đều cho các nhân viên)
+    ScheduledScore = models.IntegerField(
+        default=0,
+        help_text="Trọng số dựa trên số lịch đã đặt để chia đều lịch cho nhân viên"
+    )
 
     class Meta:
         db_table = 'NhanVien'

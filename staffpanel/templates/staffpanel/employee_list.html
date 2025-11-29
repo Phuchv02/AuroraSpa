@@ -342,6 +342,7 @@ Thêm nhân viên
                         <th>Họ tên</th>
                         <th>Email</th>
                         <th>Vai trò</th>
+                        <th>Danh mục phụ trách</th>
                         <th>Trạng thái</th>
                         <th>Hành động</th>
                     </tr>
@@ -367,6 +368,7 @@ Thêm nhân viên
                         <td>
                             <span class="badge badge-{{ e.VaiTro|lower }}">{{ e.get_VaiTro_display }}</span>
                         </td>
+                        <td>{{ e.DanhMucDichVu.TenDanhMuc|default:"—" }}</td>
                         <td>
                             <span class="badge {{ e.is_online|yesno:'badge-online,badge-offline' }}">
                                 {% if e.is_online %}Online{% else %}Offline{% endif %}

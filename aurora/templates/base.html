@@ -435,12 +435,13 @@
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    alert("Hủy lịch thành công!");
+                    alert(data.message);  // "Hủy lịch hẹn thành công!"
                     location.reload();
                 } else {
-                    alert("Hủy thất bại!");
+                    alert(data.message);  // Hiển thị message lỗi từ server, vd: "Không thể hủy lịch hẹn còn lại dưới 24 giờ!"
                 }
-            });
+            })
+            .catch(err => alert("❌ Hủy thất bại!"));
         }
     </script>
 
