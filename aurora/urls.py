@@ -48,5 +48,6 @@ urlpatterns = [
     path('ajax/get-service-by-category/', views.get_service_by_category, name='get_service_by_category'),
 
 # API
-    path('api/lich-hen/<str:ma_lichhen>/', views.api_chi_tiet_lich_hen, name='api_lichhen_detail')
+    path('api/lich-hen/<str:ma_lichhen>/', views.api_chi_tiet_lich_hen, name='api_lichhen_detail'),
+    path('api/cancel-appointment/<str:ma_lichhen>',views.api_cancel_appointment, name='api_cancel_appointment'),
 ]

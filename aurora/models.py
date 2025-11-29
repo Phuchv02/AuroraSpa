@@ -259,7 +259,10 @@ class LichHen(models.Model):
 
     # Mã giảm giá & trạng thái
     MaGiamGia = models.CharField("Mã giảm giá", max_length=20, blank=True, null=True)
-    TrangThai = models.CharField("Trạng thái", max_length=25, choices=TRANG_THAI_CHOICES, default='Đang chờ')
+    TrangThai = models.CharField("Trạng thái", max_length=25, choices=TRANG_THAI_CHOICES, default='Waiting')
+
+    # Hủy Lịch
+    LyDo = models.CharField("Lý Do", max_length=255, blank=True, null=True)
 
     user = models.ForeignKey(
         User,

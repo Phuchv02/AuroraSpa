@@ -99,7 +99,60 @@ def get_service_by_category(request):
     ]
     return JsonResponse({'dich_vu_list': data})
 
+## 4. Hủy lịch hẹn
+def api_cancel_appointment(request, ma_lichhen):
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
 
+            # Lấy thông tin từ request
+            MaLichHen = ma_lichhen
+            LyDoHuy = data.get('ly_do_huy')
+
+            # Kiểm tra lý do
+            if not LyDoHuy:
+                return JsonResponse({
+                    'success': False,
+                    'message': 'Vui lòng nhập lý do hủy!'
+                })
+
+            # Tìm lịch hẹn
+            lichHen = LichHen.objects.get(MaLichHen=MaLichHen)
+
+            # ✅ Không cho hủy khi đã hoàn thành
+            if lichHen.TrangThai == 'Finished':
+                return JsonResponse({
+                    'success': False,
+                    'message': 'Lịch hẹn đã hoàn thành, không thể hủy!'
+                })
+
+            # Kiểm tra hủy trước 24h
+            # TODO
+
+            # ✅ Cập nhật trạng thái & lý do
+            lichHen.TrangThai = 'Đã hủy'
+            lichHen.LyDo = LyDoHuy
+            lichHen.save()
+
+            return JsonResponse({
+                'success': True,
+                'message': 'Hủy lịch hẹn thành công!'
+            })
+
+        except LichHen.DoesNotExist:
+            return JsonResponse({
+                'success': False,
+                'message': 'Không tìm thấy lịch hẹn!'
+            })
+
+        except Exception as e:
+            return JsonResponse({
+                'success': False,
+                'message': str(e)
+            })
+
+
+@login_required(login_url='login')
 ### 4. Đặt lịch hẹn
 def datlichhen_view(request):
     khachhang, created = KhachHang.objects.get_or_create(user=request.user)
@@ -125,6 +178,7 @@ def api_chi_tiet_lich_hen(request, ma_lichhen):
         'ngayhen': lich.NgayHen.strftime("%d/%m/%Y"),
         'khunggio': lich.KhungGio,
         'trangthai': lich.TrangThai,
+        'lydo': lich.LyDo,
         'thoigian_dat': lich.NgayHen.strftime("%Hh %d/%m/%Y"),
     }
     return JsonResponse(data)

@@ -429,7 +429,7 @@
 <div id="detailModal" class="modal-bg">
     <div class="modal">
         <span class="close-btn" onclick="closeModal()">×</span>
-        <h2>Lịch hẹn chi tiết</h2>
+        <h2>LỊCH HẸN CHI TIẾT</h2>
         <div class="appointment-box">
             <div class="detail-header">Chăm Sóc Da Thư Giãn Với Sản Phẩm Hữu Cơ - 70 Phút</div>
             <div class="detail-description"></div>
@@ -442,19 +442,19 @@
     </div>
 </div>
 
-<!-- Modal Hủy lịch -->
-<div id="cancelModal" class="modal-bg">
-    <div class="modal">
-        <span class="close-btn" onclick="closeModal()">×</span>
-        <h2>Hủy lịch hẹn</h2>
-        <form>
-            <label for="lydohuy">Lý do hủy *</label>
-            <input type="text" id="lydohuy" placeholder="Nhập lý do hủy" required>
-            <button type="button" onclick="confirmCancel()">XÁC NHẬN</button>
-            <button type="button" onclick="closeModal()">HỦY BỎ</button>
-        </form>
+    <!-- Modal Hủy lịch -->
+    <div id="cancelModal" class="modal-bg" data-malichhen="">
+        <div class="modal">
+            <span class="close-btn" onclick="closeModal()">×</span>
+            <h2>HỦY LỊCH HẸN</h2>
+            <form>
+                <label for="lydohuy">Lý do hủy *</label>
+                <input type="text" id="lydohuy" placeholder="Nhập lý do hủy" required>
+                <button type="button" onclick="confirmCancel()">XÁC NHẬN</button>
+                <button type="button" onclick="closeModal()">HỦY BỎ</button>
+            </form>
+        </div>
     </div>
-</div>
 
 
 
@@ -470,11 +470,18 @@
                             modal.querySelector('.detail-header').textContent = data.ten_dichvu;
                             modal.querySelector('.detail-description').innerHTML = data.mota_dichvu;
                             modal.querySelectorAll('.detail-content')[0].textContent = `${data.khunggio}, Ngày ${data.ngayhen}`;
-                            modal.querySelectorAll('.detail-content')[1].textContent = data.trangthai;
+                             if (data.trangthai === "Đã hủy" && data.lydo) {
+                                modal.querySelectorAll('.detail-content')[1].textContent = `${data.trangthai} - Lý do: ${data.lydo}`;
+                            } else {
+                                modal.querySelectorAll('.detail-content')[1].textContent = data.trangthai;
+                            }
                         });
         }
-        else if (modalType.startsWith('cancel')) document.getElementById('cancelModal').classList.add('active');
-        else if (modalType.startsWith('edit')) document.getElementById('editModal').classList.add('active');
+        else if (modalType.startsWith('cancel')){
+            const modal = document.getElementById('cancelModal');
+            modal.setAttribute('data-malichhen', maLichHen);
+            modal.classList.add('active');
+        }
     }
 
     function closeModal() {
@@ -483,18 +490,8 @@
         document.getElementById('editModal').classList.remove('active');
     }
 
-    function confirmCancel() {
-        alert('Hủy lịch thành công!');
-        closeModal();
-        showPage('lich-su');
-    }
-
-    function submitEdit() {
-        alert('Chỉnh sửa thành công!');
-        closeModal();
-        showPage('lich-su');
-    }
 </script>
+
 
 </body>
 </html>
